@@ -217,8 +217,8 @@ fi
 # 加载依赖模块
 # ═══════════════════════════════════════════
 
-# 加载工具函数
-load_dependencies() {
+# 加载核心依赖（utils / lang / mode），供参数解析前使用颜色、i18n 与模式判断
+load_core_dependencies() {
     local base_dir="${SCRIPT_DIR}/scripts/base"
 
     # 加载 utils.sh
@@ -231,6 +231,22 @@ load_dependencies() {
 
     # 加载语言文件
     load_lang "${SCRIPT_DIR}"
+
+    # 加载 mode.sh（Lite/Full 模式注册表）
+    if [[ ! -f "${base_dir}/mode.sh" ]]; then
+        echo "Error: Cannot find mode.sh at ${base_dir}/mode.sh"
+        exit 1
+    fi
+    # shellcheck source=/dev/null
+    source "${base_dir}/mode.sh"
+}
+
+# 加载工具函数与业务模块（按 INSTALL_MODE 条件加载）
+load_dependencies() {
+    local base_dir="${SCRIPT_DIR}/scripts/base"
+
+    # 幂等确保核心依赖已加载
+    load_core_dependencies
 
     # 加载 detect.sh
     if [[ ! -f "${base_dir}/detect.sh" ]]; then
@@ -248,14 +264,6 @@ load_dependencies() {
     # shellcheck source=/dev/null
     source "${base_dir}/init.sh"
 
-    # 加载 mode.sh（Lite/Full 模式注册表）
-    if [[ ! -f "${base_dir}/mode.sh" ]]; then
-        echo "Error: Cannot find mode.sh at ${base_dir}/mode.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${base_dir}/mode.sh"
-
     # 加载 cleanup.sh（仅 Lite 模式：退出前清理运行痕迹）
     if is_mode_lite; then
         if [[ ! -f "${base_dir}/cleanup.sh" ]]; then
@@ -266,17 +274,8 @@ load_dependencies() {
         source "${base_dir}/cleanup.sh"
     fi
 
-    # 加载 swap.sh（仅 Full 模式）
-    if is_mode_full; then
-        if [[ ! -f "${base_dir}/swap.sh" ]]; then
-            echo "Error: Cannot find swap.sh at ${base_dir}/swap.sh"
-            exit 1
-        fi
-        # shellcheck source=/dev/null
-        source "${base_dir}/swap.sh"
-    fi
-
-    # 加载 ssh.sh
+    # 加载 Lite/Full 共用核心模块
+    # ssh.sh
     if [[ ! -f "${SCRIPT_DIR}/scripts/security/ssh.sh" ]]; then
         echo "Error: Cannot find ssh.sh at ${SCRIPT_DIR}/scripts/security/ssh.sh"
         exit 1
@@ -284,7 +283,7 @@ load_dependencies() {
     # shellcheck source=/dev/null
     source "${SCRIPT_DIR}/scripts/security/ssh.sh"
 
-    # 加载 firewall.sh
+    # firewall.sh
     if [[ ! -f "${SCRIPT_DIR}/scripts/security/firewall.sh" ]]; then
         echo "Error: Cannot find firewall.sh at ${SCRIPT_DIR}/scripts/security/firewall.sh"
         exit 1
@@ -292,31 +291,7 @@ load_dependencies() {
     # shellcheck source=/dev/null
     source "${SCRIPT_DIR}/scripts/security/firewall.sh"
 
-    # 加载 fail2ban.sh
-    if [[ ! -f "${SCRIPT_DIR}/scripts/security/fail2ban.sh" ]]; then
-        echo "Error: Cannot find fail2ban.sh at ${SCRIPT_DIR}/scripts/security/fail2ban.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/security/fail2ban.sh"
-
-    # 加载 audit.sh
-    if [[ ! -f "${SCRIPT_DIR}/scripts/security/audit.sh" ]]; then
-        echo "Error: Cannot find audit.sh at ${SCRIPT_DIR}/scripts/security/audit.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/security/audit.sh"
-
-    # 加载 users.sh
-    if [[ ! -f "${SCRIPT_DIR}/scripts/security/users.sh" ]]; then
-        echo "Error: Cannot find users.sh at ${SCRIPT_DIR}/scripts/security/users.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/security/users.sh"
-
-    # 加载 kernel.sh
+    # kernel.sh
     if [[ ! -f "${SCRIPT_DIR}/scripts/security/kernel.sh" ]]; then
         echo "Error: Cannot find kernel.sh at ${SCRIPT_DIR}/scripts/security/kernel.sh"
         exit 1
@@ -324,24 +299,45 @@ load_dependencies() {
     # shellcheck source=/dev/null
     source "${SCRIPT_DIR}/scripts/security/kernel.sh"
 
-    # 加载 filesystem.sh
-    if [[ ! -f "${SCRIPT_DIR}/scripts/security/filesystem.sh" ]]; then
-        echo "Error: Cannot find filesystem.sh at ${SCRIPT_DIR}/scripts/security/filesystem.sh"
+    # report.sh (generate_report 函数)
+    if [[ ! -f "${SCRIPT_DIR}/scripts/base/report.sh" ]]; then
+        echo "Error: Cannot find report.sh at ${SCRIPT_DIR}/scripts/base/report.sh"
         exit 1
     fi
     # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/security/filesystem.sh"
+    source "${SCRIPT_DIR}/scripts/base/report.sh"
 
-    # 加载 services.sh
-    if [[ ! -f "${SCRIPT_DIR}/scripts/security/services.sh" ]]; then
-        echo "Error: Cannot find services.sh at ${SCRIPT_DIR}/scripts/security/services.sh"
+    # mirror.sh (更换软件源模块，Lite/Full 均可用)
+    if [[ ! -f "${SCRIPT_DIR}/scripts/server/mirror.sh" ]]; then
+        echo "Error: Cannot find mirror.sh at ${SCRIPT_DIR}/scripts/server/mirror.sh"
         exit 1
     fi
     # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/security/services.sh"
+    source "${SCRIPT_DIR}/scripts/server/mirror.sh"
 
-    # 加载 sudo.sh / logging.sh (仅 Full 模式)
+    # 以下为仅 Full 模式模块（Lite 模式不加载）
     if is_mode_full; then
+        # swap.sh
+        if [[ ! -f "${base_dir}/swap.sh" ]]; then
+            echo "Error: Cannot find swap.sh at ${base_dir}/swap.sh"
+            exit 1
+        fi
+        # shellcheck source=/dev/null
+        source "${base_dir}/swap.sh"
+
+        # 进阶安全模块
+        for _mod in fail2ban audit users filesystem services; do
+            _f="${SCRIPT_DIR}/scripts/security/${_mod}.sh"
+            if [[ ! -f "${_f}" ]]; then
+                echo "Error: Cannot find ${_mod}.sh at ${_f}"
+                exit 1
+            fi
+            # shellcheck source=/dev/null
+            source "${_f}"
+        done
+        unset _mod _f
+
+        # sudo.sh / logging.sh
         for _mod in sudo logging; do
             _f="${SCRIPT_DIR}/scripts/security/${_mod}.sh"
             if [[ ! -f "${_f}" ]]; then
@@ -352,20 +348,16 @@ load_dependencies() {
             source "${_f}"
         done
         unset _mod _f
-    fi
 
-    # 加载 autoupdate.sh (仅 Full 模式)
-    if is_mode_full; then
+        # autoupdate.sh
         if [[ ! -f "${SCRIPT_DIR}/scripts/security/autoupdate.sh" ]]; then
             echo "Error: Cannot find autoupdate.sh at ${SCRIPT_DIR}/scripts/security/autoupdate.sh"
             exit 1
         fi
         # shellcheck source=/dev/null
         source "${SCRIPT_DIR}/scripts/security/autoupdate.sh"
-    fi
 
-    # 加载 aide.sh / clamav.sh / rootkit.sh (仅 Full 模式)
-    if is_mode_full; then
+        # aide.sh / clamav.sh / rootkit.sh
         for _mod in aide clamav rootkit; do
             _f="${SCRIPT_DIR}/scripts/security/${_mod}.sh"
             if [[ ! -f "${_f}" ]]; then
@@ -376,86 +368,46 @@ load_dependencies() {
             source "${_f}"
         done
         unset _mod _f
-    fi
 
-    # 加载 report.sh (generate_report 函数)
-    if [[ ! -f "${SCRIPT_DIR}/scripts/base/report.sh" ]]; then
-        echo "Error: Cannot find report.sh at ${SCRIPT_DIR}/scripts/base/report.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/base/report.sh"
+        # 服务器软件模块
+        for _mod in k3s docker nginx redis postgresql mysql memcached node_exporter prometheus grafana rabbitmq; do
+            _f="${SCRIPT_DIR}/scripts/server/${_mod}.sh"
+            if [[ ! -f "${_f}" ]]; then
+                echo "Error: Cannot find ${_mod}.sh at ${_f}"
+                exit 1
+            fi
+            # shellcheck source=/dev/null
+            source "${_f}"
+        done
+        unset _mod _f
 
-    # 加载 k3s.sh (服务器软件模块)
-    if [[ ! -f "${SCRIPT_DIR}/scripts/server/k3s.sh" ]]; then
-        echo "Error: Cannot find k3s.sh at ${SCRIPT_DIR}/scripts/server/k3s.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/server/k3s.sh"
+        # 开发工具模块 (git / editor / runtimes / build_toolchain)
+        for _mod in git editor runtimes build_toolchain; do
+            _f="${SCRIPT_DIR}/scripts/dev/${_mod}.sh"
+            if [[ ! -f "${_f}" ]]; then
+                echo "Error: Cannot find ${_mod}.sh at ${_f}"
+                exit 1
+            fi
+            # shellcheck source=/dev/null
+            source "${_f}"
+        done
+        unset _mod _f
 
-    # 加载 docker.sh (Docker 容器引擎模块)
-    if [[ ! -f "${SCRIPT_DIR}/scripts/server/docker.sh" ]]; then
-        echo "Error: Cannot find docker.sh at ${SCRIPT_DIR}/scripts/server/docker.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/server/docker.sh"
-
-    # 加载 nginx.sh (Nginx Web 服务器模块)
-    if [[ ! -f "${SCRIPT_DIR}/scripts/server/nginx.sh" ]]; then
-        echo "Error: Cannot find nginx.sh at ${SCRIPT_DIR}/scripts/server/nginx.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/server/nginx.sh"
-
-    # 加载数据库/缓存/监控/消息队列模块
-    for _mod in redis postgresql mysql memcached node_exporter prometheus grafana rabbitmq; do
-        _f="${SCRIPT_DIR}/scripts/server/${_mod}.sh"
-        if [[ ! -f "${_f}" ]]; then
-            echo "Error: Cannot find ${_mod}.sh at ${_f}"
+        # backup_center.sh / dashboard.sh（Batch 5a 编排与呈现层）
+        if [[ ! -f "${SCRIPT_DIR}/scripts/base/backup_center.sh" ]]; then
+            echo "Error: Cannot find backup_center.sh at ${SCRIPT_DIR}/scripts/base/backup_center.sh"
             exit 1
         fi
         # shellcheck source=/dev/null
-        source "${_f}"
-    done
-    unset _mod _f
+        source "${SCRIPT_DIR}/scripts/base/backup_center.sh"
 
-    # 加载开发工具模块 (git / editor / runtimes / build_toolchain)
-    for _mod in git editor runtimes build_toolchain; do
-        _f="${SCRIPT_DIR}/scripts/dev/${_mod}.sh"
-        if [[ ! -f "${_f}" ]]; then
-            echo "Error: Cannot find ${_mod}.sh at ${_f}"
+        if [[ ! -f "${SCRIPT_DIR}/scripts/base/dashboard.sh" ]]; then
+            echo "Error: Cannot find dashboard.sh at ${SCRIPT_DIR}/scripts/base/dashboard.sh"
             exit 1
         fi
         # shellcheck source=/dev/null
-        source "${_f}"
-    done
-    unset _mod _f
-
-    # 加载 mirror.sh (更换软件源模块)
-    if [[ ! -f "${SCRIPT_DIR}/scripts/server/mirror.sh" ]]; then
-        echo "Error: Cannot find mirror.sh at ${SCRIPT_DIR}/scripts/server/mirror.sh"
-        exit 1
+        source "${SCRIPT_DIR}/scripts/base/dashboard.sh"
     fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/server/mirror.sh"
-
-    # 加载 backup_center.sh / dashboard.sh（Batch 5a 编排与呈现层）
-    if [[ ! -f "${SCRIPT_DIR}/scripts/base/backup_center.sh" ]]; then
-        echo "Error: Cannot find backup_center.sh at ${SCRIPT_DIR}/scripts/base/backup_center.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/base/backup_center.sh"
-
-    if [[ ! -f "${SCRIPT_DIR}/scripts/base/dashboard.sh" ]]; then
-        echo "Error: Cannot find dashboard.sh at ${SCRIPT_DIR}/scripts/base/dashboard.sh"
-        exit 1
-    fi
-    # shellcheck source=/dev/null
-    source "${SCRIPT_DIR}/scripts/base/dashboard.sh"
 }
 
 # ═══════════════════════════════════════════
@@ -875,65 +827,41 @@ show_main_menu() {
     echo -e "  ${GREEN}${MSG_MAIN_MENU_FIREWALL}${NC}"
     echo -e "      ${MSG_MAIN_MENU_FIREWALL_DESC}"
     echo ""
-    # Fail2Ban（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_FAIL2BAN}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_FAIL2BAN_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+    if is_mode_full; then
+        # Fail2Ban（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_FAIL2BAN}${NC}"
         echo -e "      ${MSG_MAIN_MENU_FAIL2BAN_DESC}"
-    fi
-    echo ""
-    # Audit（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_AUDIT}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_AUDIT_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # Audit（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_AUDIT}${NC}"
         echo -e "      ${MSG_MAIN_MENU_AUDIT_DESC}"
-    fi
-    echo ""
-    # Users（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_USERS}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_USERS_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # Users（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_USERS}${NC}"
         echo -e "      ${MSG_MAIN_MENU_USERS_DESC}"
+        echo ""
     fi
-    echo ""
     echo -e "  ${GREEN}${MSG_MAIN_MENU_KERNEL}${NC}"
     echo -e "      ${MSG_MAIN_MENU_KERNEL_DESC}"
     echo ""
-    # Filesystem（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_FILESYSTEM}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_FILESYSTEM_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+    if is_mode_full; then
+        # Filesystem（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_FILESYSTEM}${NC}"
         echo -e "      ${MSG_MAIN_MENU_FILESYSTEM_DESC}"
-    fi
-    echo ""
-    # Services（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_SERVICES}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_SERVICES_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # Services（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_SERVICES}${NC}"
         echo -e "      ${MSG_MAIN_MENU_SERVICES_DESC}"
-    fi
-    echo ""
-    # 自动安全更新（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_AUTOUPDATE}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_AUTOUPDATE_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # 自动安全更新（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_AUTOUPDATE}${NC}"
         echo -e "      ${MSG_MAIN_MENU_AUTOUPDATE_DESC}"
-    fi
-    echo ""
-    # sudo 与日志加固（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_SUDO_LOG}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_SUDO_LOG_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # sudo 与日志加固（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_SUDO_LOG}${NC}"
         echo -e "      ${MSG_MAIN_MENU_SUDO_LOG_DESC}"
+        echo ""
     fi
-    echo ""
 
     # 分组 3：一键
     echo -e "${BOLD}${MSG_SECTION_QUICK}${NC}"
@@ -942,81 +870,47 @@ show_main_menu() {
     echo -e "      ${MSG_MAIN_MENU_QUICK_DESC}"
     echo ""
 
-    # 分组 4：服务器软件
-    echo -e "${BOLD}${MSG_SECTION_SERVER}${NC}"
-    echo ""
-    # K3s（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_K3S}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_K3S_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+    if is_mode_full; then
+        # 分组 4：服务器软件（完整版专用）
+        echo -e "${BOLD}${MSG_SECTION_SERVER}${NC}"
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_K3S}${NC}"
         echo -e "      ${MSG_MAIN_MENU_K3S_DESC}"
-    fi
-    echo ""
-    # 服务器软件（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_SERVER}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_SERVER_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_SERVER}${NC}"
         echo -e "      ${MSG_MAIN_MENU_SERVER_DESC}"
-    fi
-    echo ""
-    # 开发工具（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_DEV}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_DEV_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_DEV}${NC}"
         echo -e "      ${MSG_MAIN_MENU_DEV_DESC}"
-    fi
-    echo ""
+        echo ""
 
-    # 分组 5：增强安全工具
-    echo -e "${BOLD}────── Security Plus ──────${NC}"
-    echo ""
-    # AIDE（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_AIDE}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_AIDE_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        # 分组 5：增强安全工具（完整版专用）
+        echo -e "${BOLD}────── Security Plus ──────${NC}"
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_AIDE}${NC}"
         echo -e "      ${MSG_MAIN_MENU_AIDE_DESC}"
-    fi
-    echo ""
-    # ClamAV（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_CLAMAV}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_CLAMAV_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_CLAMAV}${NC}"
         echo -e "      ${MSG_MAIN_MENU_CLAMAV_DESC}"
-    fi
-    echo ""
-    # Rootkit（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_ROOTKIT}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_ROOTKIT_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_ROOTKIT}${NC}"
         echo -e "      ${MSG_MAIN_MENU_ROOTKIT_DESC}"
+        echo ""
     fi
-    echo ""
 
-    # 分组 6：运维工具（完整版专用）
+    # 分组 6：运维工具
     echo -e "${BOLD}${MSG_SECTION_OPS}${NC}"
     echo ""
-    # 备份/回滚中心（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_BACKUP_CENTER}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_BACKUP_CENTER_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+    if is_mode_full; then
+        # 备份/回滚中心（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_BACKUP_CENTER}${NC}"
         echo -e "      ${MSG_MAIN_MENU_BACKUP_CENTER_DESC}"
-    fi
-    echo ""
-    # 安全仪表盘（完整版专用）
-    echo -e "  ${GREEN}${MSG_MAIN_MENU_DASHBOARD}${NC}"
-    if is_mode_lite; then
-        echo -e "      ${MSG_MAIN_MENU_DASHBOARD_DESC} ${YELLOW}${MSG_MODE_FULL_ONLY}${NC}"
-    else
+        echo ""
+        # 安全仪表盘（完整版专用）
+        echo -e "  ${GREEN}${MSG_MAIN_MENU_DASHBOARD}${NC}"
         echo -e "      ${MSG_MAIN_MENU_DASHBOARD_DESC}"
+        echo ""
     fi
-    echo ""
     # 更换软件源（Lite/Full 全模式可用）
     echo -e "  ${GREEN}${MSG_MAIN_MENU_MIRROR}${NC}"
     echo -e "      ${MSG_MAIN_MENU_MIRROR_DESC}"
@@ -1030,7 +924,11 @@ show_main_menu() {
 get_main_menu_choice() {
     local choice
     while true; do
-        choice=$(prompt_input "${MSG_MAIN_MENU_PROMPT} [0-22]" "")
+        if is_mode_lite; then
+            choice=$(prompt_input "${MSG_MAIN_MENU_PROMPT} [0/1/2/3/7/11/12/19]" "")
+        else
+            choice=$(prompt_input "${MSG_MAIN_MENU_PROMPT} [0-22]" "")
+        fi
         # EOF / non-interactive stdin: exit gracefully
         if [[ -z "${choice}" ]]; then
             echo ""
@@ -2287,11 +2185,14 @@ run_main_menu_loop() {
 # ═══════════════════════════════════════════
 
 main() {
-    # 加载依赖
-    load_dependencies
+    # 先加载核心依赖（utils / lang / mode），供参数解析使用颜色、i18n 与模式判断
+    load_core_dependencies
 
-    # 解析参数（需要在 load_dependencies 之后，因为引用了颜色变量）
+    # 解析参数（必须在 load_dependencies 之前，确保 --lite 已设置 INSTALL_MODE）
     _parse_args "$@"
+
+    # 按已解析的 INSTALL_MODE 加载其余模块
+    load_dependencies
 
     # 初始化日志
     init_logging
