@@ -129,7 +129,7 @@ Linux 云服务器安全加固一键脚本。v0.1 → v1.8.0 已完成：
 > ✅ = 已实现 · 🔄 = 待验证 · ⏳ = 待实现
 
 本次（外部参考研究：科技lion）已完成：
-1. ✅ **克隆参考项目** — `科技lion脚本/sh/`（github.com/kejilion/sh，v4.5.7，单文件 2.85 万行），已在 `.claude/CLAUDE.md` 标注，未纳入版本管理
+1. ✅ **克隆参考项目** — `科技lion脚本/sh/`（github.com/kejilion/sh，v4.5.7，单文件 2.85 万行），已在 `AGENTS.md` 标注，未纳入版本管理
 2. ✅ **深度研究报告** — `docs/research/kejilion-study.md`（文档/脚本设计/代码逻辑/测试方法 4 视角 + OrbStack Docker 实测 + 可落地借鉴清单 P0/P1/P2）
 3. ✅ **Docker 实测** — debian:bookworm-slim 容器实跑主菜单/子菜单/CLI 子命令/应用市场；实测发现自安装非原子（悬空软链）、无 set -e 静默降级、打开应用市场即改全局 DNS/gai.conf 等
 4. ✅ **结论** — 借鉴：CLI 子命令别名层、`KJ_*` 非交互协议（env 守卫 + 机器可读结果）、状态感知菜单、原子自更新、range 请求查版本；不模仿：单文件 monolith、sed 改自身副本、默认埋点、整文件多语言副本
@@ -142,7 +142,7 @@ Linux 云服务器安全加固一键脚本。v0.1 → v1.8.0 已完成：
 |------|------|
 | 项目说明 | [`README.md`](README.md) |
 | 贡献指南 | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| Claude Code 指令 | [`.claude/CLAUDE.md`](.claude/CLAUDE.md) |
+| AI Agent 指令（通用，CLAUDE.md 等仅做指向） | [`AGENTS.md`](AGENTS.md) |
 | 产品需求 | [`docs/design/linux-security-hardening-prd.md`](docs/design/linux-security-hardening-prd.md) |
 | 设计文档 | [`docs/design/`](docs/design/) |
 | 执行计划 | [`docs/plans/`](docs/plans/) |

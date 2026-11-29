@@ -126,7 +126,7 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`
 | 结构性变更 | 目录移动 / 文件重命名 |
 | 阶段性改进 | 每加一个新功能 / 修复一类问题 |
 | Code Review 修复 | CRITICAL 一起一次 / HIGH 一类一个 commit |
-| 文档/配置同步 | HANDOVER.md / CLAUDE.md 变更 |
+| 文档/配置同步 | HANDOVER.md / AGENTS.md 变更 |
 
 ### Push Policy
 
@@ -149,9 +149,17 @@ Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`
 
 ---
 
-## ECC Plugin Usage
+## AI Agent 协作
 
-本项目启用 ECC (everything-claude-code) 插件。常用命令：
+本项目对所有 AI 编码 agent 通用（Codex / Cursor / Copilot / Gemini CLI / Antigravity / Claude Code 等）：
+
+- **唯一指令源**：根目录 [`AGENTS.md`](AGENTS.md)。各工具专属文件（如 `.claude/CLAUDE.md`）仅做指向，冲突时以 `AGENTS.md` 为准
+- **共享规则 / 技能**：[`.agents/`](.agents/)（`rules/` 纯 Markdown，`skills/<name>/SKILL.md` 为通用 Agent Skills 格式）
+- **工具专属配置**（权限、hooks、插件）放各自目录且不入库（如 `.claude/`）
+
+### 可选：ECC 插件（Claude Code）
+
+使用 Claude Code 时可启用 ECC (everything-claude-code) 插件，常用命令如下；其他 agent 请使用各自等价的 plan / review / security 能力完成同样的检查节点：
 
 | 命令 | 触发时机 |
 |------|----------|
